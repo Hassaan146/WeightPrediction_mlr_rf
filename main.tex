@@ -1,0 +1,805 @@
+\documentclass[12pt,a4paper]{article}
+
+% ── Packages ──────────────────────────────────────────────────────────────────
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{setspace}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{tabularx}
+\usepackage[T1]{fontenc}
+\usepackage{parskip}
+\usepackage{times}
+
+% ── Hyperref setup ────────────────────────────────────────────────────────────
+\hypersetup{
+  colorlinks=false,
+  pdftitle={Obesity Weight Prediction Analysis},
+  pdfauthor={Probability and Statistics Group Project}
+}
+
+% ── Header / Footer ───────────────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Probability \& Statistics $|$ Obesity Weight Prediction}
+\fancyhead[R]{\small Submission: 5th May 2026}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ── Table helpers ─────────────────────────────────────────────────────────────
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\setlength{\extrarowheight}{2pt}
+
+% ── Spacing ───────────────────────────────────────────────────────────────────
+\setstretch{1.15}
+\setlength{\parskip}{6pt}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\begin{document}
+
+% ── COVER PAGE ────────────────────────────────────────────────────────────────
+\begin{titlepage}
+  \centering
+  \vspace*{2cm}
+  {\large\bfseries PROBABILITY \& STATISTICS}\\[0.4cm]
+  {\normalsize GROUP PROJECT REPORT}\\[1.5cm]
+  \rule{0.6\textwidth}{1pt}\\[0.8cm]
+  {\LARGE\bfseries Predicting Body Weight of a Person}\\[0.8cm]
+  \rule{0.6\textwidth}{1pt}\\[1.5cm]
+
+  \begin{tabular}{rl}
+    \textbf{Dataset}      & Obesity / Eating Habits \& Physical Activity (Kaggle / UCI) \\[4pt]
+    \textbf{Observations} & $n = 2{,}111$ \\[4pt]
+    \textbf{Variables}    & 17 total $|$ 13 significant IVs retained \\[4pt]
+    \textbf{DV}           & Weight (kg) \\[4pt]
+    \textbf{Models}       & Multiple Linear Regression \& Random Forest \\[4pt]
+    \textbf{Submission}   & 5th May 2026 \\
+  \end{tabular}\\[2.5cm]
+
+  {\normalsize Department of Statistics $|$ Probability \& Statistics}
+  \vfill
+\end{titlepage}
+
+% ── TABLE OF CONTENTS ─────────────────────────────────────────────────────────
+\tableofcontents
+\newpage
+
+% ══════════════════════════════════════════════════════════════════════════════
+%  1. INTRODUCTION
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Introduction}
+
+Obesity is one of the most pressing public health challenges of the 21st century,
+affecting hundreds of millions of individuals worldwide and contributing to a wide
+range of chronic diseases including type~2 diabetes, cardiovascular disease, and
+certain cancers. According to the World Health Organization \cite{who2022}, global
+obesity rates have nearly tripled since 1975, with over one billion adults classified
+as obese by 2022.
+
+This project builds a predictive model for body weight using data collected from
+individuals across Mexico, Peru, and Colombia. The dataset, sourced from Kaggle
+(originally from the UCI Machine Learning Repository \cite{palechor2019}), contains
+$2{,}111$ observations across 17 variables capturing dietary habits, physical activity
+levels, lifestyle choices, and demographic attributes.
+
+The primary objective is to identify which independent variables are statistically
+significant predictors of weight and to estimate two regression models --- a Multiple
+Linear Regression (MLR) model and a Random Forest (RF) machine learning model ---
+comparing their predictive accuracy using MSE, RMSE, and $R^2$.
+
+\textbf{Research Question:} Which dietary, lifestyle, and demographic factors are
+statistically significant predictors of a person's body weight, and which model ---
+MLR or Random Forest --- provides the most accurate predictions?
+
+Two variables were excluded from modelling: \texttt{NObeyesdad} (obesity category
+label) was removed due to data leakage as it is derived directly from weight and
+height; \texttt{NCP} and \texttt{SMOKE} were dropped because they were statistically
+insignificant ($p > 0.05$) under the OLS significance test.
+
+% ══════════════════════════════════════════════════════════════════════════════
+%  2. LITERATURE REVIEW
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Literature Review}
+
+A substantial body of research has established the multifactorial nature of obesity.
+Genetic predispositions, particularly family history of overweight, are well-documented
+predictors of body weight outcomes. Studies by \cite{bouchard2007} and \cite{locke2015}
+demonstrate that heritability accounts for 40--70\% of BMI variance.
+
+Dietary patterns are another major determinant. Frequent consumption of high-calorie
+foods (FAVC), irregular eating between meals (CAEC), and low vegetable intake have all
+been associated with higher body weight in large-scale epidemiological studies
+\cite{popkin2012}. Water consumption (CH2O) has been linked to satiety and metabolic
+rate regulation \cite{stookey2008}.
+
+Physical activity frequency (FAF) is strongly and inversely correlated with body weight.
+The WHO recommends at least 150 minutes of moderate physical activity per week; populations
+falling below this threshold consistently exhibit higher BMI distributions
+\cite{warburton2006}. Sedentary behaviour, proxied here by technology use (TUE), has
+been independently associated with weight gain in adolescents and adults \cite{matthews2008}.
+
+Mode of transportation (MTRANS) reflects overall daily activity levels --- individuals
+who walk or cycle show systematically lower body weights than those who use automobiles
+\cite{flint2014}. Calorie monitoring (SCC) has been found to support weight management
+by increasing dietary self-awareness.
+
+Alcohol consumption (CALC) contributes excess caloric intake and is associated with
+abdominal fat accumulation \cite{traversy2015}.
+
+On the modelling side, Multiple Linear Regression remains the standard interpretable
+baseline for health outcome prediction, while ensemble methods such as Random Forests
+have demonstrated superior predictive accuracy in complex, non-linear datasets
+\cite{breiman2001, liaw2002}.
+
+% ══════════════════════════════════════════════════════════════════════════════
+%  3. DESCRIPTION OF VARIABLES AND DATA
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Description of Variables and Data}
+
+\subsection{Data Source}
+
+The dataset originates from a study on the estimation of obesity levels based on eating
+habits and physical condition \cite{palechor2019}, originally published on the UCI
+Machine Learning Repository and publicly available on Kaggle. It contains $2{,}111$ rows
+and 17 columns. No missing values were present after loading; all $2{,}111$ observations
+were retained.
+
+\subsection{Variable Descriptions}
+
+Table~\ref{tab:variables} presents all 17 variables with their type, role, and encoding.
+Variables marked \textit{DROPPED} were removed due to insignificance ($p > 0.05$).
+\texttt{NObeyesdad} is excluded to prevent data leakage.
+
+\begin{table}[H]
+\centering
+\caption{Variable descriptions and encoding.}
+\label{tab:variables}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{L{3.2cm} C{1.6cm} C{1.4cm} L{7.0cm}}
+\toprule
+\textbf{Variable} & \textbf{Type} & \textbf{Role} & \textbf{Description / Encoding} \\
+\midrule
+Gender                            & Binary     & IV      & Female=0, Male=1 \\
+Age                               & Continuous & IV      & Age in years (14--61) \\
+Height                            & Continuous & IV      & Height in metres (1.45--1.98) \\
+\textbf{Weight}                   & Continuous & \textbf{DV} & Body weight in kg --- dependent variable \\
+family\_history & Binary     & IV      & no=0, yes=1 \\
+FAVC                              & Binary     & IV      & Frequent high-calorie food: no=0, yes=1 \\
+FCVC                              & Continuous & IV      & Vegetable consumption frequency (1--3 scale) \\
+\textit{NCP}                      & Continuous & \textit{DROPPED} & Number of main meals --- $p=0.574$ \\
+CAEC                              & Ordinal    & IV      & Eating between meals: no=0, Sometimes=1, Frequently=2, Always=3 \\
+\textit{SMOKE}                    & Binary     & \textit{DROPPED} & Smoking status --- $p=0.912$ \\
+CH2O                              & Continuous & IV      & Daily water consumption (1--3 scale) \\
+SCC                               & Binary     & IV      & Calorie monitoring: no=0, yes=1 \\
+FAF                               & Continuous & IV      & Physical activity frequency (0--3 scale) \\
+TUE                               & Continuous & IV      & Daily technology use in hours (0--2 scale) \\
+CALC                              & Ordinal    & IV      & Alcohol: no=0, Sometimes=1, Frequently=2, Always=3 \\
+MTRANS                            & Ordinal    & IV      & Transport: Walk=0, Bike=1, Motorbike=2, Public=3, Auto=4 \\
+\textit{NObeyesdad}               & Ordinal    & \textit{Excluded} & Obesity category (0--6) --- data leakage \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ══════════════════════════════════════════════════════════════════════════════
+%  TASK 1
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Task 1 --- Data Loading, Encoding and Significance Testing}
+
+\subsection{Encoding Strategy}
+
+All categorical variables were encoded numerically prior to modelling:
+\begin{itemize}[itemsep=3pt]
+  \item \textbf{Binary encoding (0/1):} Gender, family\_history\_with\_overweight, FAVC, SMOKE, SCC
+  \item \textbf{Ordinal encoding (0--3):} CAEC (eating between meals), CALC (alcohol consumption)
+  \item \textbf{Numeric encoding (0--4):} MTRANS (transport mode, ordered by activity level)
+  \item \textbf{Ordinal encoding (0--6):} NObeyesdad (obesity category --- shown in summary only)
+\end{itemize}
+
+\subsection{OLS Significance Test ($\alpha = 0.05$)}
+
+A full OLS regression was run on all 15 candidate predictors to identify statistically
+significant variables. Variables with $p$-values exceeding 0.05 were excluded from the
+final model. Table~\ref{tab:sig_test} presents the full results.
+
+\begin{table}[H]
+\centering
+\caption{OLS significance test results for all 15 candidate predictors ($\alpha = 0.05$).}
+\label{tab:sig_test}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{L{4.8cm} R{1.8cm} R{1.8cm} R{1.8cm} C{2.2cm}}
+\toprule
+\textbf{Variable} & \textbf{Coefficient} & \textbf{$t$-Statistic} & \textbf{$p$-Value} & \textbf{Decision} \\
+\midrule
+Gender                            & $-5.4609$ & $-5.1029$ & $0.000000$ & Significant \\
+Age                               & $0.4952$  & $6.8313$  & $0.000000$ & Significant \\
+Height                            & $124.1951$& $20.5558$ & $0.000000$ & Significant \\
+family\_history\_with\_overweight & $20.5784$ & $18.2092$ & $0.000000$ & Significant \\
+FAVC                              & $7.0511$  & $5.3377$  & $0.000000$ & Significant \\
+FCVC                              & $9.4927$  & $12.0803$ & $0.000000$ & Significant \\
+CAEC                              & $-10.8710$& $-12.4638$& $0.000000$ & Significant \\
+CH2O                              & $1.8389$  & $2.7241$  & $0.006500$ & Significant \\
+SCC                               & $-7.1282$ & $-3.6289$ & $0.000291$ & Significant \\
+FAF                               & $-3.4739$ & $-6.8754$ & $0.000000$ & Significant \\
+TUE                               & $-1.6782$ & $-2.4539$ & $0.014214$ & Significant \\
+CALC                              & $5.6286$  & $7.1242$  & $0.000000$ & Significant \\
+MTRANS                            & $-2.3966$ & $-3.7120$ & $0.000211$ & Significant \\
+\midrule
+\textit{NCP}                      & ---       & ---       & $0.5740$   & \textit{DROPPED} \\
+\textit{SMOKE}                    & ---       & ---       & $0.9120$   & \textit{DROPPED} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Result:} 13 variables retained (all $p < 0.05$). NCP ($p=0.574$) and SMOKE
+($p=0.912$) dropped as statistically insignificant. NObeyesdad dropped due to data leakage.
+
+\textbf{Final model:} 13 independent variables + Weight (DV). $n = 2{,}111$.
+
+% ══════════════════════════════════════════════════════════════════════════════
+%  TASK 2
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Task 2 --- Summary Statistics}
+
+Summary statistics were computed for all 17 variables. Table~\ref{tab:summary} presents
+mean, median, mode, quartiles, standard deviation, and skewness for each variable.
+
+\begin{longtable}{L{3.0cm} C{1.0cm} C{1.0cm} C{0.9cm} C{0.9cm} C{0.9cm} C{0.9cm} C{0.9cm} C{0.9cm} C{0.9cm} C{0.9cm}}
+\caption{Summary statistics for all 17 variables ($n = 2{,}111$).}
+\label{tab:summary}\\
+\toprule
+\textbf{Variable} & \textbf{Mean} & \textbf{Median} & \textbf{Mode} & \textbf{Std} &
+\textbf{Min} & \textbf{Q1} & \textbf{Q2} & \textbf{Q3} & \textbf{Max} & \textbf{Skew} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Variable} & \textbf{Mean} & \textbf{Median} & \textbf{Mode} & \textbf{Std} &
+\textbf{Min} & \textbf{Q1} & \textbf{Q2} & \textbf{Q3} & \textbf{Max} & \textbf{Skew} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Gender            & 0.506 & 1     & 1    & 0.500 & 0    & 0     & 1     & 1      & 1    & $-0.02$ \\
+Age               & 24.32 & 23    & 21   & 6.357 & 14   & 20    & 23    & 26     & 61   & $1.52$  \\
+Height            & 1.702 & 1.70  & 1.70 & 0.093 & 1.45 & 1.63  & 1.70  & 1.77   & 1.98 & $-0.01$ \\
+\textbf{Weight}   & \textbf{86.59} & \textbf{83} & \textbf{80} & \textbf{26.19} &
+\textbf{39} & \textbf{65.47} & \textbf{83} & \textbf{107.43} & \textbf{173} & $\mathbf{0.26}$ \\
+Fam.\ History     & 0.818 & 1     & 1    & 0.386 & 0    & 1     & 1     & 1      & 1    & $-1.65$ \\
+FAVC              & 0.884 & 1     & 1    & 0.320 & 0    & 1     & 1     & 1      & 1    & $-2.40$ \\
+FCVC              & 2.419 & 2.39  & 3    & 0.534 & 1    & 2     & 2.39  & 3      & 3    & $-0.43$ \\
+\textit{NCP*}     & 2.686 & 3     & 3    & 0.778 & 1    & 2.66  & 3     & 3      & 4    & $-1.11$ \\
+CAEC              & 1.141 & 1     & 1    & 0.469 & 0    & 1     & 1     & 1      & 3    & $1.91$  \\
+\textit{SMOKE*}   & 0.021 & 0     & 0    & 0.143 & 0    & 0     & 0     & 0      & 1    & $6.71$  \\
+CH2O              & 2.008 & 2     & 2    & 0.613 & 1    & 1.59  & 2     & 2.48   & 3    & $-0.11$ \\
+SCC               & 0.046 & 0     & 0    & 0.208 & 0    & 0     & 0     & 0      & 1    & $4.36$  \\
+FAF               & 1.010 & 1     & 0    & 0.851 & 0    & 0.125 & 1     & 1.67   & 3    & $0.50$  \\
+TUE               & 0.658 & 0.625 & 0    & 0.609 & 0    & 0     & 0.625 & 1      & 2    & $0.62$  \\
+CALC              & 0.731 & 1     & 1    & 0.516 & 0    & 0     & 1     & 1      & 3    & $-0.24$ \\
+MTRANS            & 3.125 & 3     & 3    & 0.677 & 0    & 3     & 3     & 3      & 4    & $-2.28$ \\
+\textit{NOb\dag}  & 3.112 & 3     & 4    & 1.985 & 0    & 1     & 3     & 5      & 6    & $-0.08$ \\
+\end{longtable}
+
+\footnotesize{$^*$ Dropped from model ($p > 0.05$). \quad $^\dag$ NObeyesdad excluded --- data leakage.}
+
+\normalsize
+\subsection*{Key Observations}
+\begin{itemize}[itemsep=3pt]
+  \item \textbf{Weight (DV):} Mean $86.59$~kg, ranging from 39 to 173~kg. Slightly right-skewed (skew $= 0.26$), with IQR $= 41.96$~kg reflecting considerable variability.
+  \item \textbf{Age:} Right-skewed (skew $= 1.52$) with most respondents between 20--26 years. The maximum of 61 years introduces 160 outliers in the upper tail.
+  \item \textbf{Height:} Near-normally distributed (skew $\approx 0$), ranging from 1.45 to 1.98~m with a median of 1.70~m.
+  \item \textbf{Family History \& FAVC:} Both heavily left-skewed binary variables --- 81.8\% and 88.4\% of respondents answered `yes', respectively.
+  \item \textbf{SCC:} Extreme positive skew (4.36) --- only 4.6\% of respondents monitor calories.
+  \item \textbf{MTRANS:} Strongly left-skewed; the dominant transport mode is Public Transportation (coded~3).
+\end{itemize}
+
+% ══════════════════════════════════════════════════════════════════════════════
+%  TASK 3
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Task 3 --- Box and Whisker Plots}
+
+Box and whisker plots were constructed for all 13 statistically significant independent
+variables. Each plot displays the median, interquartile range (Q1--Q3), $1.5 \times
+\text{IQR}$ whiskers, and outliers.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{task3_boxplots.png}
+  \caption{Box and Whisker plots for all 13 significant independent variables.
+           Red dots indicate outliers beyond $1.5 \times \text{IQR}$.}
+  \label{fig:boxplots}
+\end{figure}
+
+\subsection*{Outlier Summary}
+
+\begin{table}[H]
+\centering
+\caption{Outlier counts and quartile values for variables with detected outliers.}
+\label{tab:outliers}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{L{3.8cm} C{1.4cm} C{1.0cm} C{1.2cm} C{1.0cm} L{4.5cm}}
+\toprule
+\textbf{Variable} & \textbf{Outliers} & \textbf{Q1} & \textbf{Median} & \textbf{Q3} & \textbf{Interpretation} \\
+\midrule
+Age           & 160 & 20.00 & 23.00 & 26.00 & Elderly respondents ($>$40) are statistical outliers \\
+FAVC          & 245 & 1.00  & 1.00  & 1.00  & Binary --- `no' responses are rare outliers \\
+CAEC          & 346 & 1.00  & 1.00  & 1.00  & Higher-frequency eating levels are outliers \\
+Fam.\ History & 385 & 1.00  & 1.00  & 1.00  & Binary --- `no' responses are rare outliers \\
+SCC           &  96 & 0.00  & 0.00  & 0.00  & Calorie monitors are outliers (only 4.6\%) \\
+MTRANS        & 531 & 3.00  & 3.00  & 3.00  & Walk/Bike/Auto users outliers vs Public Trans. \\
+CALC          &   1 & 0.00  & 1.00  & 1.00  & Rare `Always' alcohol consumption outlier \\
+Others        &   0 & ---   & ---   & ---   & Height, FCVC, CH2O, FAF, TUE, Gender: no outliers \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ══════════════════════════════════════════════════════════════════════════════
+%  TASK 4
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Task 4 --- Scatter Plot Analysis}
+
+Scatter plots were constructed for each of the 13 significant independent variables
+plotted against Weight (kg). An OLS trend line and Pearson correlation coefficient
+($r$) are overlaid on each subplot to indicate direction and strength of the linear
+relationship.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{task4_scatter.png}
+  \caption{Scatter plot grid --- each IV vs.\ Weight. Black line = OLS trend.
+           $r$ = Pearson correlation coefficient.}
+  \label{fig:scatter}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Pearson correlation coefficients and interpretation for each IV vs.\ Weight.}
+\label{tab:pearson}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{L{4.5cm} C{1.5cm} C{1.5cm} C{1.5cm} L{4.0cm}}
+\toprule
+\textbf{Variable} & \textbf{$r$} & \textbf{Direction} & \textbf{Strength} & \textbf{Interpretation} \\
+\midrule
+family\_history   & $+0.4968$ & Positive & Moderate  & Strongest predictor; hereditary weight tendency \\
+Height            & $+0.4623$ & Positive & Moderate  & Taller individuals tend to weigh more \\
+FAVC              & $+0.2723$ & Positive & Weak      & High-calorie food increases weight \\
+FCVC              & $+0.2163$ & Positive & Weak      & Linked to slightly higher weight \\
+CALC              & $+0.2067$ & Positive & Weak      & Alcohol mildly increases weight \\
+Age               & $+0.2035$ & Positive & Weak      & Weight increases with age \\
+CH2O              & $+0.2005$ & Positive & Weak      & Moderate positive water-weight relation \\
+Gender            & $+0.1617$ & Positive & Very Weak & Males slightly heavier on average \\
+MTRANS            & $+0.0712$ & Positive & Very Weak & Very weak linear association \\
+TUE               & $-0.0716$ & Negative & Very Weak & Negligible linear relationship \\
+FAF               & $-0.0514$ & Negative & Very Weak & Minimal linear effect \\
+SCC               & $-0.2019$ & Negative & Weak      & Calorie monitors tend to weigh less \\
+CAEC              & $-0.2875$ & Negative & Weak      & More frequent snacking linked to lower weight \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Height and family\_history\_with\_overweight show the strongest positive correlations
+with Weight. CAEC shows the strongest negative correlation ($r = -0.2875$), a
+counter-intuitive result likely reflecting complex dietary compensation patterns and
+multicollinearity.
+
+% ══════════════════════════════════════════════════════════════════════════════
+%  TASK 5
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Task 5 --- Model Estimation}
+
+\textbf{Modelling Setup:} The dataset was split 80\% training / 20\% testing
+(\texttt{random\_state=42}). Feature selection was performed via OLS significance
+testing ($\alpha = 0.05$), retaining 13 IVs. \texttt{NObeyesdad} was excluded to
+prevent data leakage; \texttt{SMOKE} and \texttt{NCP} were dropped ($p > 0.05$).
+
+\begin{table}[H]
+\centering
+\caption{Train/test split summary.}
+\label{tab:split}
+\small
+\begin{tabular}{lcc}
+\toprule
+\textbf{Split} & \textbf{Observations} & \textbf{Percentage} \\
+\midrule
+Training Set & 1,688 & 80\% \\
+Testing Set  & 423   & 20\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ── 5.1 MLR ──────────────────────────────────────────────────────────────────
+\subsection{Multiple Linear Regression (MLR)}
+
+\subsubsection{Model Specification}
+
+The Multiple Linear Regression model follows the standard formulation:
+\begin{equation}
+Y_i = \beta_0 + \beta_1 X_{1i} + \beta_2 X_{2i} + \cdots + \beta_{13} X_{13i} + \varepsilon_i
+\label{eq:mlr}
+\end{equation}
+where $Y_i$ is the weight (kg) of individual $i$, $X_{1i}, \ldots, X_{13i}$ are the
+13 significant independent variables, $\beta_0$ is the intercept,
+$\beta_1, \ldots, \beta_{13}$ are the regression coefficients, and
+$\varepsilon_i \sim N(0, \sigma^2)$ is the error term. In matrix form:
+\begin{equation}
+\mathbf{Y} = \mathbf{X}\boldsymbol{\beta} + \boldsymbol{\varepsilon}
+\end{equation}
+
+\subsubsection{Least Squares Estimation}
+
+The OLS estimator minimises the sum of squared residuals:
+\begin{equation}
+\hat{\boldsymbol{\beta}} = (\mathbf{X}'\mathbf{X})^{-1}\mathbf{X}'\mathbf{Y}
+\end{equation}
+
+Key quantities from the full sample estimation:
+\begin{align}
+SSE  &= 678{,}200.08 \\
+SST  &= 1{,}447{,}411.48 \\
+SSR  &= SST - SSE = 769{,}211.40 \\
+R^2  &= \frac{SSR}{SST} = 0.5314 \\
+\hat{\sigma}^2_\varepsilon &= \frac{SSE}{n - p} = \frac{678{,}200.08}{2{,}111 - 14} = 323.41
+\end{align}
+
+\subsubsection{Estimated MLR Equation}
+
+\begin{align}
+\hat{Y} =\; &-163.0271 \notag\\
+             &- 5.4609\,(\text{Gender}) + 0.4952\,(\text{Age}) + 124.1951\,(\text{Height}) \notag\\
+             &+ 20.5784\,(\text{family\_history}) + 7.0511\,(\text{FAVC}) + 9.4927\,(\text{FCVC}) \notag\\
+             &- 10.8710\,(\text{CAEC}) + 1.8389\,(\text{CH2O}) - 7.1282\,(\text{SCC}) \notag\\
+             &- 3.4739\,(\text{FAF}) - 1.6782\,(\text{TUE}) + 5.6286\,(\text{CALC}) \notag\\
+             &- 2.3966\,(\text{MTRANS})
+\end{align}
+
+\subsubsection{Full OLS Coefficient Table}
+
+Full OLS output: $R^2 = 0.5314$, Adjusted $R^2 = 0.5285$, $F$-test $p$-value $= 0.000$.
+
+\begin{table}[H]
+\centering
+\caption{MLR coefficient estimates with significance tests ($\alpha = 0.05$, $n = 2{,}111$).}
+\label{tab:coefficients}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{L{4.5cm} R{1.8cm} R{1.4cm} R{1.4cm} R{1.4cm} C{1.0cm}}
+\toprule
+\textbf{Variable} & \textbf{$\hat{\beta}$} & \textbf{Std Err} & \textbf{$t$-stat} & \textbf{$p$-value} & \textbf{Sig.} \\
+\midrule
+Intercept (const)                & $-163.0271$ & 9.6958 & $-16.8141$ & 0.000000 & \checkmark \\
+Gender                           & $-5.4609$  & 1.0702 & $-5.1029$  & 0.000000 & \checkmark \\
+Age                              & $0.4952$   & 0.0725 & $6.8313$   & 0.000000 & \checkmark \\
+Height                           & $124.1951$ & 6.0418 & $20.5558$  & 0.000000 & \checkmark \\
+family\_history\_with\_overweight& $20.5784$  & 1.1301 & $18.2092$  & 0.000000 & \checkmark \\
+FAVC                             & $7.0511$   & 1.3210 & $5.3377$   & 0.000000 & \checkmark \\
+FCVC                             & $9.4927$   & 0.7858 & $12.0803$  & 0.000000 & \checkmark \\
+CAEC                             & $-10.8710$ & 0.8722 & $-12.4638$ & 0.000000 & \checkmark \\
+CH2O                             & $1.8389$   & 0.6751 & $2.7241$   & 0.006500 & \checkmark \\
+SCC                              & $-7.1282$  & 1.9643 & $-3.6289$  & 0.000291 & \checkmark \\
+FAF                              & $-3.4739$  & 0.5053 & $-6.8754$  & 0.000000 & \checkmark \\
+TUE                              & $-1.6782$  & 0.6839 & $-2.4539$  & 0.014214 & \checkmark \\
+CALC                             & $5.6286$   & 0.7901 & $7.1242$   & 0.000000 & \checkmark \\
+MTRANS                           & $-2.3966$  & 0.6456 & $-3.7120$  & 0.000211 & \checkmark \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Coefficient Interpretations}
+
+Each $\hat{\beta}_j$ represents the change in Weight (kg) for a one-unit increase in
+the corresponding variable, holding all other variables constant (\textit{ceteris paribus}):
+
+\begin{itemize}[itemsep=4pt]
+  \item $\hat{\beta}(\text{Gender}) = -5.4609$~kg: Males weigh approximately 5.46~kg less than females, after controlling for all other variables including Height.
+  \item $\hat{\beta}(\text{Age}) = +0.4952$~kg/year: Each additional year of age is associated with a 0.50~kg increase in weight.
+  \item $\hat{\beta}(\text{Height}) = +124.1951$~kg/m: Each 1-metre increase in height adds 124.20~kg to predicted weight --- the dominant continuous predictor.
+  \item $\hat{\beta}(\text{family\_history}) = +20.5784$~kg: Having a family history of overweight adds 20.58~kg on average, confirming the genetic contribution to obesity \cite{locke2015}.
+  \item $\hat{\beta}(\text{FAVC}) = +7.0511$~kg: Frequent high-calorie food consumption increases weight by 7.05~kg.
+  \item $\hat{\beta}(\text{FCVC}) = +9.4927$~kg/unit: Each unit increase in vegetable consumption frequency adds 9.49~kg (likely a proxy for overall eating behaviour and energy intake).
+  \item $\hat{\beta}(\text{CAEC}) = -10.8710$~kg/unit: More frequent between-meal eating reduces predicted weight by 10.87~kg --- a counter-intuitive result reflecting multicollinearity with dietary variables.
+  \item $\hat{\beta}(\text{CH2O}) = +1.8389$~kg/unit: Each additional unit of daily water intake adds 1.84~kg.
+  \item $\hat{\beta}(\text{SCC}) = -7.1282$~kg: Calorie monitoring reduces weight by 7.13~kg, consistent with behavioural weight management literature.
+  \item $\hat{\beta}(\text{FAF}) = -3.4739$~kg/unit: Each unit increase in physical activity frequency reduces weight by 3.47~kg \cite{warburton2006}.
+  \item $\hat{\beta}(\text{TUE}) = -1.6782$~kg/unit: Each unit of technology use reduces weight by 1.68~kg.
+  \item $\hat{\beta}(\text{CALC}) = +5.6286$~kg/unit: Alcohol consumption adds 5.63~kg per unit increase \cite{traversy2015}.
+  \item $\hat{\beta}(\text{MTRANS}) = -2.3966$~kg/unit: Higher transport mode code reduces weight by 2.40~kg per unit.
+\end{itemize}
+
+\subsubsection{MLR Test-Set Performance}
+
+\begin{table}[H]
+\centering
+\caption{MLR performance metrics on the test set (20\%, $n=423$).}
+\label{tab:mlr_perf}
+\small
+\begin{tabular}{lcc}
+\toprule
+\textbf{Metric} & \textbf{Value} & \textbf{Interpretation} \\
+\midrule
+MSE (Mean Squared Error) & 325.9329 & Average squared prediction error \\
+RMSE (Root MSE)          & 18.0536~kg & On average, predictions are $\pm$18~kg off \\
+$R^2$                    & 0.5378 & Model explains 53.78\% of weight variance \\
+Adjusted $R^2$ (full)    & 0.5285 & Accounts for number of predictors \\
+$F$-test $p$-value       & $<0.0001$ & Model is globally significant \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ── 5.2 Random Forest ────────────────────────────────────────────────────────
+\subsection{Random Forest Regressor}
+
+Random Forest \cite{breiman2001} is an ensemble learning method that builds a large
+number of decision trees during training and outputs the mean prediction of individual
+trees. It captures non-linear relationships and variable interactions without requiring
+assumptions of linearity, normality, or homoscedasticity.
+
+\subsubsection{Hyperparameters}
+
+\begin{table}[H]
+\centering
+\caption{Random Forest hyperparameter configuration.}
+\label{tab:rf_params}
+\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Parameter} & \textbf{Value} & \textbf{Rationale} \\
+\midrule
+\texttt{n\_estimators} & 200  & Balances bias-variance tradeoff \\
+\texttt{max\_depth}    & 15   & Limits tree depth to prevent overfitting \\
+\texttt{random\_state} & 42   & Ensures reproducibility \\
+\texttt{n\_jobs}       & $-1$ & Uses all CPU cores for parallel training \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Random Forest Test-Set Performance}
+
+\begin{table}[H]
+\centering
+\caption{Random Forest performance metrics on the test set ($n=423$).}
+\label{tab:rf_perf}
+\small
+\begin{tabular}{lcc}
+\toprule
+\textbf{Metric} & \textbf{Value} & \textbf{Interpretation} \\
+\midrule
+MSE (Mean Squared Error) & 72.8734  & $4.5\times$ lower than MLR \\
+RMSE (Root MSE)          & 8.5366~kg & Predictions accurate to within $\sim$8.5~kg \\
+$R^2$                    & 0.8966   & Model explains 89.66\% of weight variance \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Feature Importances}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\textwidth]{task5_feature_importance.png}
+  \caption{Random Forest feature importance scores. Longer bars indicate greater
+           contribution to prediction accuracy.}
+  \label{fig:feature_importance}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Random Forest feature importance ranking (all 13 IVs).}
+\label{tab:fi}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{C{0.6cm} L{4.5cm} C{2.2cm} L{5.0cm}}
+\toprule
+\textbf{Rank} & \textbf{Variable} & \textbf{Importance} & \textbf{Interpretation} \\
+\midrule
+1  & family\_history\_with\_overweight & 0.2479 (24.8\%) & Most influential --- hereditary weight factor \\
+2  & Height   & 0.1511 (15.1\%) & Strong anthropometric predictor \\
+3  & FCVC     & 0.1301 (13.0\%) & Vegetable consumption captures dietary patterns \\
+4  & Age      & 0.0774 (7.7\%)  & Weight accumulates with age \\
+5  & CALC     & 0.0769 (7.7\%)  & Alcohol intake contributes meaningfully \\
+6  & TUE      & 0.0741 (7.4\%)  & Sedentary screen time influences weight \\
+7  & Gender   & 0.0683 (6.8\%)  & Biological sex contributes moderately \\
+8  & FAF      & 0.0669 (6.7\%)  & Physical activity frequency \\
+9  & CAEC     & 0.0480 (4.8\%)  & Eating between meals \\
+10 & CH2O     & 0.0273 (2.7\%)  & Daily water intake \\
+11 & MTRANS   & 0.0179 (1.8\%)  & Transportation mode \\
+12 & FAVC     & 0.0106 (1.1\%)  & High-calorie food consumption \\
+13 & SCC      & 0.0035 (0.4\%)  & Least important --- very rare behaviour \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ── 5.3 Diagnostics ──────────────────────────────────────────────────────────
+\subsection{Model Diagnostics}
+
+\subsubsection{Correlation Heatmap}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\textwidth]{task5_correlation_heatmap.png}
+  \caption{Pearson correlation matrix for all 13 IVs and Weight (DV). The
+           strongest inter-IV correlation is Gender--Height ($r = 0.62$).
+           Note: several variables exhibit elevated VIF values (Height VIF=98.8,
+           FCVC VIF=24.7, MTRANS VIF=27.3), indicating multicollinearity.}
+  \label{fig:heatmap}
+\end{figure}
+
+\subsubsection{MLR Residual Analysis}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{task5_residuals.png}
+  \caption{MLR Residual Analysis. \textit{Left:} Residuals vs.\ Fitted Values ---
+           slight heteroscedasticity at higher fitted values.
+           \textit{Right:} Residual distribution --- approximately bell-shaped
+           with slight left skew (acceptable by CLT for $n = 2{,}111$).}
+  \label{fig:residuals}
+\end{figure}
+
+% ══════════════════════════════════════════════════════════════════════════════
+%  RESULTS AND CONCLUSION
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Results and Conclusion}
+
+\subsection{Final Model Comparison}
+
+\begin{table}[H]
+\centering
+\caption{Head-to-head model comparison on the test set.}
+\label{tab:comparison}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{L{4.0cm} C{2.2cm} C{2.6cm} C{2.8cm}}
+\toprule
+\textbf{Metric} & \textbf{MLR} & \textbf{Random Forest} & \textbf{Winner} \\
+\midrule
+MSE                  & 325.9329 & 72.8734 & Random Forest \\
+RMSE (kg)            & 18.0536  & 8.5366  & Random Forest \\
+$R^2$                & 0.5378   & 0.8966  & Random Forest \\
+Interpretability     & High     & Moderate& MLR \\
+Non-linearity Capture& No       & Yes     & Random Forest \\
+Outlier Robustness   & Moderate & High    & Random Forest \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Predicted vs.\ Actual --- Graphical Comparison}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{task5_actual_vs_predicted.png}
+  \caption{Actual vs.\ Predicted weight for 50 random test samples. RF predictions
+           (red dotted line) track actual weight (black solid line) far more closely
+           than MLR (blue dashed line).}
+  \label{fig:avp}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{task5_scatter_predicted_actual.png}
+  \caption{Predicted vs.\ Actual weight --- full test set. RF points cluster tightly
+           along the perfect-fit diagonal ($R^2=0.897$). MLR shows wider dispersion
+           ($R^2=0.538$).}
+  \label{fig:scatter_pa}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.82\textwidth]{task5_metrics_bar.png}
+  \caption{Side-by-side performance metric comparison (MSE, RMSE, $R^2$).}
+  \label{fig:metrics}
+\end{figure}
+
+\subsection{Discussion}
+
+\textbf{Winner: Random Forest} (MSE $= 72.87$ vs.\ MLR MSE $= 325.93$).
+The Random Forest model substantially outperforms MLR, achieving an $R^2$ of 89.66\%
+on the test set compared to 53.78\% for MLR. This improvement is primarily attributable
+to non-linear relationships in the data --- particularly interaction effects between
+Height, family history, and Weight that a linear model cannot capture.
+
+The MLR model, while interpretable, captures only linear additive effects. Its $R^2$
+of approximately 53.8\% reveals that a significant portion of weight variation is driven
+by non-linear feature interactions. Residual plots show approximate normality but some
+heteroscedasticity at extreme fitted values, consistent with elevated VIF values for
+Height and FCVC.
+
+\subsection{Key Findings}
+
+\begin{enumerate}[itemsep=4pt]
+  \item 13 out of 15 candidate variables were statistically significant ($p < 0.05$) at $\alpha = 0.05$.
+  \item \texttt{NCP} (meals per day) and \texttt{SMOKE} had no significant relationship with weight.
+  \item \textbf{Height}, \textbf{family\_history}, \textbf{FAVC}, and \textbf{FCVC} are the strongest positive predictors of weight.
+  \item \textbf{Physical activity (FAF)} and \textbf{calorie monitoring (SCC)} are the strongest negative predictors.
+  \item Random Forest ($R^2 = 89.66\%$, RMSE $= 8.54$~kg) significantly outperforms MLR ($R^2 = 53.78\%$, RMSE $= 18.05$~kg), with a $4.5\times$ reduction in MSE.
+  \item Both models confirm the critical role of genetic (family history) and lifestyle (diet, physical activity) factors in determining body weight.
+  \item \texttt{family\_history\_with\_overweight} is the single most powerful predictor in the Random Forest model (24.8\% feature importance), confirming literature on genetic contributions to obesity \cite{bouchard2007, locke2015}.
+\end{enumerate}
+
+\subsection{Recommendations}
+
+\begin{itemize}[itemsep=4pt]
+  \item \textbf{For policy and clinical interpretation:} Use MLR coefficients --- each $\hat{\beta}_j$ provides an actionable, unit-change interpretation for public health guidelines.
+  \item \textbf{For individual-level prediction and screening:} Use Random Forest --- its RMSE of 8.54~kg is clinically more acceptable than MLR's 18.05~kg.
+  \item \textbf{Future work:} Include diet-quality scores, metabolic biomarkers, and socioeconomic variables; test on external populations; address multicollinearity via ridge or elastic-net regularisation.
+\end{itemize}
+
+% ══════════════════════════════════════════════════════════════════════════════
+%  REFERENCES
+% ══════════════════════════════════════════════════════════════════════════════
+\newpage
+\section{References}
+
+\begin{thebibliography}{99}
+
+\bibitem{bouchard2007}
+Bouchard, C. (2007).
+BMI, fat mass, abdominal adiposity and visceral fat: Where is the `beef'?
+\textit{International Journal of Obesity}, 31(10), 1552--1553.
+
+\bibitem{breiman2001}
+Breiman, L. (2001).
+Random Forests.
+\textit{Machine Learning}, 45(1), 5--32.
+
+\bibitem{flint2014}
+Flint, E., Cummins, S., \& Sacker, A. (2014).
+Associations between active commuting, body fat, and body mass index.
+\textit{BMJ}, 349, g4887.
+
+\bibitem{liaw2002}
+Liaw, A., \& Wiener, M. (2002).
+Classification and regression by randomForest.
+\textit{R News}, 2(3), 18--22.
+
+\bibitem{locke2015}
+Locke, A. E., et al. (2015).
+Genetic studies of body mass index yield new insights for obesity biology.
+\textit{Nature}, 518(7538), 197--206.
+
+\bibitem{matthews2008}
+Matthews, C. E., et al. (2008).
+Amount of time spent in sedentary behaviors in the United States, 2003--2004.
+\textit{American Journal of Epidemiology}, 167(7), 875--881.
+
+\bibitem{palechor2019}
+Palechor, F. M., \& de la Hoz Manotas, A. (2019).
+Dataset for estimation of obesity levels based on eating habits and physical condition.
+\textit{Data in Brief}, 25, 104344.
+
+\bibitem{popkin2012}
+Popkin, B. M., Adair, L. S., \& Ng, S. W. (2012).
+Global nutrition transition and the pandemic of obesity in developing countries.
+\textit{Nutrition Reviews}, 70(1), 3--21.
+
+\bibitem{stookey2008}
+Stookey, J. D., et al. (2008).
+Drinking water is associated with weight loss in overweight dieting women.
+\textit{Obesity}, 16(11), 2481--2488.
+
+\bibitem{traversy2015}
+Traversy, G., \& Chaput, J. P. (2015).
+Alcohol consumption and obesity: An update.
+\textit{Current Obesity Reports}, 4(1), 122--130.
+
+\bibitem{warburton2006}
+Warburton, D. E. R., Nicol, C. W., \& Bredin, S. S. D. (2006).
+Health benefits of physical activity: The evidence.
+\textit{CMAJ}, 174(6), 801--809.
+
+\bibitem{who2022}
+World Health Organization. (2022).
+\textit{Obesity and overweight: Fact sheet}. WHO.
+
+\end{thebibliography}
+
+\end{document}
